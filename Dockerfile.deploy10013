@@ -1,0 +1,44 @@
+# ============================================
+# SpringBoot + Vue 单容器部署方案 (端口 10013)
+# 功能：同时运行后端Jar、Nginx前端、健康检查
+# ============================================
+
+FROM openjdk:8-jre-slim
+
+# 安装 Nginx 和必要的工具
+RUN apt-get update && apt-get install -y \
+    nginx \
+    curl \
+    procps \
+    && rm -rf /var/lib/apt/lists/*
+
+# 创建应用目录结构（带10013标识）
+RUN mkdir -p /app10013/backend /app10013/frontend /app10013/data /app10013/logs /app10013/health
+
+# 复制后端 Jar 包
+COPY backend/target/*.jar /app10013/backend/app.jar
+
+# 复制前端 dist 包
+COPY frontend/dist /app10013/frontend/dist
+
+# 复制 Nginx 配置（带10013标识）
+COPY nginx-10013.conf /etc/nginx/nginx.conf
+
+# 复制启动脚本
+COPY start-10013.sh /app10013/start.sh
+RUN chmod +x /app10013/start.sh
+
+# 设置数据目录环境变量（用于JSON存储持久化）
+ENV DATA_DIR=/app10013/data
+ENV LOG_DIR=/app10013/logs
+ENV PORT=10013
+
+# 暴露端口 10013
+EXPOSE 10013
+
+# 健康检查配置
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD curl -f http://localhost:10013/ || exit 1
+
+# 启动命令
+CMD ["/app10013/start.sh"]
